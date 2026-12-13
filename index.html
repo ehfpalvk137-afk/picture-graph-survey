@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>가상 친구들 손 들기 설문조사 시뮬레이터</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-display: 'Jua', sans-serif;
+      --font-body: 'Noto Sans KR', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: #FFFDF5;
+      background-image:
+        radial-gradient(#F3E8D2 1.2px, transparent 1.2px),
+        radial-gradient(#F3E8D2 1.2px, #FFFDF5 1.2px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+      color: #2D3142;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    /* 손 들고 통통 뛰는 애니메이션 */
+    @keyframes handJump {
+      0%, 100% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-9px) scale(1.1); }
+      65% { transform: translateY(-3px) scale(1.05); }
+    }
+
+    @keyframes handWave {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-14deg); }
+      75% { transform: rotate(12deg); }
+    }
+
+    .student-card {
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease, filter 0.3s ease;
+      will-change: transform, opacity;
+    }
+
+    .student-card.dimmed {
+      opacity: 0.25;
+      filter: grayscale(55%);
+      transform: scale(0.92);
+    }
+
+    .student-card.raised {
+      animation: handJump 0.55s ease-out forwards;
+      z-index: 10;
+    }
+
+    .student-card.raised .arm-raised {
+      transform-origin: 50% 80%;
+      animation: handWave 0.9s ease-in-out infinite;
+    }
+
+    /* 토스트 알림 애니메이션 */
+    @keyframes toastSlide {
+      0% { opacity: 0; transform: translate(-50%, 16px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+
+    /* 숫자 입력 화살표 제거 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 -->
+  <header class="bg-white/95 backdrop-blur-md border-b-2 border-amber-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-amber-400 text-white flex items-center justify-center shadow-md text-2xl">
+          🙋
+        </div>
+        <div>
+          <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 mb-0.5">
+            초등 3학년 수학 · 6. 그림그래프
+          </span>
+          <h1 class="font-display text-xl sm:text-2xl text-slate-800 tracking-wide leading-tight">
+            가상 친구들 손 들기 설문조사 시뮬레이터
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 효과음 토글 -->
+        <button
+          id="soundToggleBtn"
+          type="button"
+          class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-sm transition active:scale-95"
+        >
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">효과음 ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- =========================================================
+         화면 1: 조사 설정 화면
+    ========================================================== -->
+    <section id="setupScreen" class="max-w-3xl mx-auto">
+      <div class="bg-white rounded-3xl shadow-xl border-2 border-amber-200/80 overflow-hidden">
+        <div class="bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 px-6 py-5 text-white">
+          <h2 class="font-display text-2xl sm:text-3xl flex items-center gap-2">
+            <span>📋</span> 어떤 내용을 조사해 볼까요?
+          </h2>
+          <p class="text-white/95 text-sm sm:text-base mt-1">
+            질문과 항목을 적으면 <strong>전체 50명~200명</strong>의 가상 친구들이 모여 손 들기 설문에 참여해요!
+          </p>
+        </div>
+
+        <div class="p-6 sm:p-8 space-y-7">
+          <!-- 빠른 불러오기 프리셋 3개 -->
+          <div>
+            <label class="block text-sm font-bold text-slate-600 mb-2.5 flex items-center gap-1.5">
+              <span>✨</span> 빠른 불러오기 예시
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onclick="applyPreset('textbook')"
+                class="text-left p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 transition active:scale-95"
+              >
+                <div class="text-xs font-extrabold text-emerald-700 mb-0.5">📘 교과서 예시</div>
+                <div class="font-bold text-slate-800 text-sm">우리 고장 자랑거리</div>
+                <div class="text-xs text-slate-500 mt-0.5 truncate">수목원, 과학관, 도자기, 사과</div>
+              </button>
+
+              <button
+                type="button"
+                onclick="applyPreset('workbook')"
+                class="text-left p-3.5 rounded-2xl border-2 border-sky-200 bg-sky-50/70 hover:bg-sky-100 transition active:scale-95"
+              >
+                <div class="text-xs font-extrabold text-sky-700 mb-0.5">📙 수학익힘 예시</div>
+                <div class="font-bold text-slate-800 text-sm">가고 싶은 체험 학습</div>
+                <div class="text-xs text-slate-500 mt-0.5 truncate">생태 체험관, 과학관, 박물관, 놀이공원</div>
+              </button>
+
+              <button
+                type="button"
+                onclick="applyPreset('lunch')"
+                class="text-left p-3.5 rounded-2xl border-2 border-rose-200 bg-rose-50/70 hover:bg-rose-100 transition active:scale-95"
+              >
+                <div class="text-xs font-extrabold text-rose-700 mb-0.5">🍱 생활 예시</div>
+                <div class="font-bold text-slate-800 text-sm">좋아하는 급식 반찬</div>
+                <div class="text-xs text-slate-500 mt-0.5 truncate">돈가스, 떡볶이, 치킨, 제육볶음</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 조사 질문 입력 -->
+          <div>
+            <label for="questionInput" class="block font-display text-xl text-slate-800 mb-2">
+              1. 조사 질문
+            </label>
+            <input
+              id="questionInput"
+              type="text"
+              maxlength="60"
+              placeholder="예: 우리 고장 자랑거리로 생각하는 것은 무엇인가요?"
+              class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-amber-400 focus:ring-4 focus:ring-amber-100 outline-none text-base sm:text-lg font-bold text-slate-800 transition"
+            />
+          </div>
+
+          <!-- 조사 항목 입력 (2~6개) -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="font-display text-xl text-slate-800">
+                2. 조사 항목 <span class="text-sm font-sans font-medium text-slate-500">(2개 ~ 6개)</span>
+              </label>
+              <button
+                id="addOptionBtn"
+                type="button"
+                class="px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm transition flex items-center gap-1 active:scale-95"
+              >
+                <span>➕</span> 항목 추가
+              </button>
+            </div>
+
+            <div id="optionsContainer" class="space-y-2.5">
+              <!-- JS로 항목 입력줄 생성 -->
+            </div>
+          </div>
+
+          <!-- 조사 시작하기 버튼 -->
+          <div class="pt-2">
+            <button
+              id="startSurveyBtn"
+              type="button"
+              class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-display text-2xl sm:text-3xl shadow-lg shadow-orange-200 hover:shadow-xl transition transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2"
+            >
+              <span>🚀</span> 조사 시작하기
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         화면 2: 메인 조사 화면 (손 들기 조사 단일 모드)
+    ========================================================== -->
+    <section id="simulationScreen" class="hidden space-y-5">
+
+      <!-- 상단 질문 & 컨트롤 배너 -->
+      <div class="bg-white rounded-3xl shadow-md border-2 border-amber-200 p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs sm:text-sm">
+                📢 조사 질문
+              </span>
+              <!-- 클릭해서 숨기기/보이기 토글 가능한 전체 참여 학생 수 배지 -->
+              <button
+                id="totalStudentBadge"
+                type="button"
+                class="px-3.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-extrabold text-xs sm:text-sm transition active:scale-95 cursor-pointer flex items-center gap-1.5"
+                title="클릭하여 전체 인원수 숨기기/보이기"
+              >
+                <span id="totalBadgeText">참여한 친구: 총 0명</span>
+                <span class="text-xs opacity-75">👁️</span>
+              </button>
+            </div>
+            <h2 id="displayQuestion" class="font-display text-2xl sm:text-3xl text-slate-800 leading-snug">
+              우리 고장 자랑거리로 생각하는 것은 무엇인가요?
+            </h2>
+          </div>
+
+          <!-- 우측 버튼들 -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="reshuffleBtn"
+              type="button"
+              class="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base shadow-sm transition active:scale-95 flex items-center gap-1.5"
+            >
+              <span>🎲</span> 새 인원으로 다시 조사
+            </button>
+            <button
+              id="backToSetupBtn"
+              type="button"
+              class="px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold text-sm sm:text-base transition active:scale-95 flex items-center gap-1.5"
+            >
+              <span>✏️</span> 질문 바꾸기
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 항목별 질문 버튼 영역 -->
+      <div class="bg-white rounded-3xl shadow-md border-2 border-slate-200/80 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <p class="font-bold text-slate-700 text-sm sm:text-base flex items-center gap-1.5">
+            <span>👉</span> 항목 버튼을 눌러 친구들에게 손을 들어 보라고 해 보세요!
+          </p>
+          <button
+            id="resetHandsBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition active:scale-95"
+          >
+            ⬇️ 모두 손 내리기
+          </button>
+        </div>
+
+        <div id="raiseOptionButtons" class="flex flex-wrap gap-2.5">
+          <!-- JS로 항목별 버튼 동적 생성 -->
+        </div>
+      </div>
+
+      <!-- 중앙 무대: 50~200명 캐릭터 배치 -->
+      <div class="bg-[#F9F4E8] rounded-3xl border-4 border-amber-200/80 p-4 sm:p-6 shadow-inner">
+        <!-- 무대 상단 카운트업 배지 바 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-white/85 rounded-2xl px-4 sm:px-5 py-3 border-2 border-amber-200/70">
+          <div class="font-bold text-amber-900 text-sm sm:text-base flex items-center gap-1.5">
+            <span>🏫</span> 우리 학교 강당
+          </div>
+          <div
+            id="raiseCountBadge"
+            class="font-display text-xl sm:text-3xl text-slate-500 transition-colors"
+          >
+            위의 버튼을 눌러 조사를 시작해 보세요!
+          </div>
+        </div>
+
+        <!-- 캐릭터 그리드 (인원수에 맞춰 크기 자동 조절) -->
+        <div
+          id="auditoriumGrid"
+          class="grid gap-1 sm:gap-1.5 justify-items-center items-center"
+        >
+          <!-- JS로 50~200명 SVG 캐릭터 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 하단: 조사 결과 정리 표 (완전 빈칸 - 직접 입력용) -->
+      <div class="bg-white rounded-3xl shadow-lg border-2 border-emerald-200 overflow-hidden">
+        <div class="bg-emerald-50 border-b-2 border-emerald-100 px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">📊</span>
+            <h3 class="font-display text-2xl text-emerald-900">조사 결과 정리 표</h3>
+            <span class="text-xs sm:text-sm font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+              직접 숫자를 적어 보세요!
+            </span>
+          </div>
+
+          <button
+            id="clearTableBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl border-2 border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 font-bold text-sm transition active:scale-95 flex items-center gap-1.5"
+          >
+            <span>🧹</span> 표 비우기
+          </button>
+        </div>
+
+        <div class="p-5 sm:p-6 overflow-x-auto">
+          <table class="w-full border-collapse text-center min-w-[500px]">
+            <thead>
+              <tr id="resultTableHeader" class="bg-emerald-100/70 text-emerald-950 font-bold text-base sm:text-lg">
+                <!-- JS 동적 생성 -->
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="resultTableBody" class="bg-white">
+                <!-- JS 동적 생성 (완전 빈 입력칸) -->
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 커스텀 토스트 알림 -->
+  <div
+    id="toastBox"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-slate-800 text-white font-bold text-sm sm:text-base shadow-xl"
+  >
+    알림 메시지
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 상수 및 상태 정의
+    ========================================================================= */
+    const CIRCLE_NUMS = ['①', '②', '③', '④', '⑤', '⑥'];
+
+    const OPTION_THEMES = [
+      { bg: '#FFE4E6', border: '#FB7185', solid: '#F43F5E', text: '#9F1239' },
+      { bg: '#E0F2FE', border: '#38BDF8', solid: '#0284C7', text: '#075985' },
+      { bg: '#FEF3C7', border: '#FBBF24', solid: '#D97706', text: '#92400E' },
+      { bg: '#D1FAE5', border: '#34D399', solid: '#059669', text: '#065F46' },
+      { bg: '#EDE9FE', border: '#A78BFA', solid: '#7C3AED', text: '#5B21B6' },
+      { bg: '#FFEDD5', border: '#FB923C', solid: '#EA580C', text: '#9A3412' }
+    ];
+
+    const SKIN_TONES = ['#FFDFC4', '#F8D5B8', '#F1C27D', '#FFE4C4', '#F5CBA7'];
+    const HAIR_COLORS = ['#2C221E', '#4A3728', '#6B4423', '#1F2937', '#5C3A21'];
+    const SHIRT_COLORS = ['#60A5FA', '#F472B6', '#34D399', '#FBBF24', '#A78BFA', '#FB923C', '#2DD4BF', '#818CF8'];
+
+    // 빠른 불러오기 프리셋 3개
+    const PRESETS = {
+      textbook: {
+        question: '우리 고장 자랑거리로 생각하는 것은 무엇인가요?',
+        options: ['수목원', '과학관', '도자기', '사과']
+      },
+      workbook: {
+        question: '가고 싶은 현장 체험 학습 장소는 어디인가요?',
+        options: ['생태 체험관', '과학관', '박물관', '놀이공원']
+      },
+      lunch: {
+        question: '가장 좋아하는 급식 반찬은 무엇인가요?',
+        options: ['돈가스', '떡볶이', '치킨', '제육볶음']
+      }
+    };
+
+    const state = {
+      question: PRESETS.textbook.question,
+      options: [...PRESETS.textbook.options],
+      students: [],
+      counts: [],
+      totalStudents: 0,
+      activeRaiseOption: null, // null | number(0~5)
+      hideTotalBadge: false,
+      soundEnabled: true
+    };
+
+    /* =========================================================================
+       2. Web Audio API 효과음
+    ========================================================================= */
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'pop') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'chime') {
+          const notes = [523.25, 659.25, 783.99];
+          notes.forEach((freq, idx) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(freq, now + idx * 0.08);
+            g.gain.setValueAtTime(0.14, now + idx * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.32);
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.start(now + idx * 0.08);
+            o.stop(now + idx * 0.08 + 0.34);
+          });
+        } else if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        }
+      } catch (e) {
+        // 오디오 차단 환경 무시
+      }
+    }
+
+    /* =========================================================================
+       3. 토스트 알림
+    ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden', 'toast-anim');
+      void box.offsetWidth;
+      box.classList.add('toast-anim');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    /* =========================================================================
+       4. 설정 화면 로직
+    ========================================================================= */
+    function renderSetupOptions() {
+      const container = document.getElementById('optionsContainer');
+      container.innerHTML = '';
+
+      state.options.forEach((opt, idx) => {
+        const theme = OPTION_THEMES[idx % OPTION_THEMES.length];
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2.5';
+
+        row.innerHTML = `
+          <span
+            class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-lg shrink-0 border-2"
+            style="background:${theme.bg}; border-color:${theme.border}; color:${theme.text};"
+          >
+            ${CIRCLE_NUMS[idx]}
+          </span>
+          <input
+            type="text"
+            value="${escapeHtml(opt)}"
+            data-index="${idx}"
+            maxlength="20"
+            placeholder="항목 ${idx + 1} 이름 입력"
+            class="option-input flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none font-bold text-slate-800 transition"
+          />
+          <button
+            type="button"
+            onclick="removeOption(${idx})"
+            class="w-10 h-10 rounded-xl border-2 border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-slate-400 hover:text-rose-500 font-bold transition flex items-center justify-center shrink-0 ${state.options.length <= 2 ? 'opacity-30 cursor-not-allowed' : ''}"
+            ${state.options.length <= 2 ? 'disabled' : ''}
+            title="항목 삭제"
+          >
+            ✕
+          </button>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('.option-input').forEach(input => {
+        input.addEventListener('input', (e) => {
+          state.options[Number(e.target.dataset.index)] = e.target.value;
+        });
+      });
+
+      const addBtn = document.getElementById('addOptionBtn');
+      addBtn.disabled = state.options.length >= 6;
+      addBtn.classList.toggle('opacity-40', state.options.length >= 6);
+      addBtn.classList.toggle('cursor-not-allowed', state.options.length >= 6);
+    }
+
+    function applyPreset(key) {
+      const preset = PRESETS[key];
+      if (!preset) return;
+      playSound('click');
+      state.question = preset.question;
+      state.options = [...preset.options];
+      document.getElementById('questionInput').value = state.question;
+      renderSetupOptions();
+      showToast('예시를 불러왔어요!');
+    }
+
+    function addOption() {
+      if (state.options.length >= 6) return;
+      playSound('click');
+      state.options.push('');
+      renderSetupOptions();
+      const inputs = document.querySelectorAll('.option-input');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }
+
+    function removeOption(idx) {
+      if (state.options.length <= 2) return;
+      playSound('click');
+      state.options.splice(idx, 1);
+      renderSetupOptions();
+    }
+
+    /* =========================================================================
+       5. 인원수 랜덤 생성 (전체 50~200명, 항목당 최소 3명, 자연스러운 편차)
+    ========================================================================= */
+    function generateSurveyData() {
+      const numOptions = state.options.length;
+      // 전체 인원수: 50명 이상 200명 이하 랜덤 정수
+      const total = Math.floor(Math.random() * 151) + 50;
+      state.totalStudents = total;
+
+      // 자연스러운 편차를 위한 가중치 생성
+      const rawWeights = Array.from({ length: numOptions }, () => Math.pow(Math.random() * 0.85 + 0.25, 2));
+      const weightSum = rawWeights.reduce((a, b) => a + b, 0);
+
+      // 각 항목당 최소 3명 보장
+      const minPerOption = 3;
+      const counts = Array(numOptions).fill(minPerOption);
+      const remaining = total - numOptions * minPerOption;
+
+      for (let i = 0; i < remaining; i++) {
+        let r = Math.random() * weightSum;
+        let chosen = numOptions - 1;
+        for (let j = 0; j < numOptions; j++) {
+          r -= rawWeights[j];
+          if (r <= 0) {
+            chosen = j;
+            break;
+          }
+        }
+        counts[chosen]++;
+      }
+
+      state.counts = counts;
+
+      // 개별 가상 학생 배열 생성
+      const students = [];
+      let idCounter = 1;
+      counts.forEach((cnt, optIdx) => {
+        for (let i = 0; i < cnt; i++) {
+          students.push({
+            id: idCounter++,
+            choiceIndex: optIdx,
+            skin: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)],
+            hair: HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)],
+            shirt: SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)],
+            hairStyle: Math.floor(Math.random() * 3)
+          });
+        }
+      });
+
+      // 강당에 무작위 배치 (Fisher-Yates 셔플)
+      for (let i = students.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [students[i], students[j]] = [students[j], students[i]];
+      }
+
+      state.students = students;
+      state.activeRaiseOption = null;
+    }
+
+    /* =========================================================================
+       6. 귀여운 초등학생 SVG 캐릭터 생성 (인원수별 자동 크기 조절)
+    ========================================================================= */
+    function getCharacterSizeClass(total) {
+      if (total <= 80) return 'w-14 h-15 sm:w-16 sm:h-17';
+      if (total <= 130) return 'w-11 h-12 sm:w-13 sm:h-14';
+      return 'w-9 h-10 sm:w-11 sm:h-12';
+    }
+
+    function getGridMinColWidth(total) {
+      if (total <= 80) return '64px';
+      if (total <= 130) return '54px';
+      return '46px';
+    }
+
+    function createStudentSVG(student, isRaised, highlightColor, sizeClass) {
+      const shirtColor = isRaised && highlightColor ? highlightColor : student.shirt;
+
+      let hairBack = '';
+      let hairFront = '';
+      if (student.hairStyle === 0) {
+        hairBack = `<circle cx="24" cy="24" r="14" fill="${student.hair}" />`;
+        hairFront = `<path d="M12 22 C14 12, 34 12, 36 22 C31 18, 17 18, 12 22 Z" fill="${student.hair}" />`;
+      } else if (student.hairStyle === 1) {
+        hairFront = `<path d="M12 21 C12 10, 36 10, 36 21 C32 16, 26 17, 23 15 C19 18, 15 17, 12 21 Z" fill="${student.hair}" />`;
+      } else {
+        hairBack = `
+          <circle cx="10" cy="20" r="4.5" fill="${student.hair}" />
+          <circle cx="38" cy="20" r="4.5" fill="${student.hair}" />
+        `;
+        hairFront = `<path d="M12 22 C13 11, 35 11, 36 22 C30 17, 18 17, 12 22 Z" fill="${student.hair}" />`;
+      }
+
+      const arms = isRaised
+        ? `
+          <g class="arm-raised">
+            <path d="M13 38 L7 18" stroke="${student.skin}" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="7" cy="17" r="3" fill="${student.skin}" />
+          </g>
+          <path d="M35 38 L41 18" stroke="${student.skin}" stroke-width="4.5" stroke-linecap="round" />
+          <circle cx="41" cy="17" r="3" fill="${student.skin}" />
+        `
+        : `
+          <path d="M14 39 L10 46" stroke="${student.skin}" stroke-width="4" stroke-linecap="round" />
+          <path d="M34 39 L38 46" stroke="${student.skin}" stroke-width="4" stroke-linecap="round" />
+        `;
+
+      const mouth = isRaised
+        ? `<path d="M20 27 Q24 32 28 27 Z" fill="#EF4444" />`
+        : `<path d="M21 27 Q24 30 27 27" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" />`;
+
+      return `
+        <svg viewBox="0 0 48 52" class="${sizeClass} select-none" aria-hidden="true">
+          ${hairBack}
+          <path d="M13 48 C13 37, 35 37, 35 48 Z" fill="${shirtColor}" />
+          ${arms}
+          <circle cx="24" cy="24" r="11.5" fill="${student.skin}" />
+          <circle cx="17.5" cy="26" r="2" fill="#FDA4AF" opacity="0.6" />
+          <circle cx="30.5" cy="26" r="2" fill="#FDA4AF" opacity="0.6" />
+          <circle cx="20" cy="23" r="1.6" fill="#1E293B" />
+          <circle cx="28" cy="23" r="1.6" fill="#1E293B" />
+          ${mouth}
+          ${hairFront}
+        </svg>
+      `;
+    }
+
+    /* =========================================================================
+       7. 메인 조사 화면 렌더링
+    ========================================================================= */
+    function renderSimulationScreen() {
+      document.getElementById('displayQuestion').textContent = state.question;
+      updateTotalBadge();
+      renderRaiseOptionButtons();
+      renderAuditorium();
+      resetStageBadge();
+      renderEmptyResultTable();
+    }
+
+    function updateTotalBadge() {
+      const textEl = document.getElementById('totalBadgeText');
+      if (state.hideTotalBadge) {
+        textEl.textContent = '참여한 친구: 총 ???명';
+      } else {
+        textEl.textContent = `참여한 친구: 총 ${state.totalStudents}명`;
+      }
+    }
+
+    function renderRaiseOptionButtons() {
+      const container = document.getElementById('raiseOptionButtons');
+      container.innerHTML = '';
+
+      state.options.forEach((opt, idx) => {
+        const theme = OPTION_THEMES[idx % OPTION_THEMES.length];
+        const isActive = state.activeRaiseOption === idx;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-4 py-2.5 rounded-2xl font-bold text-sm sm:text-base border-2 transition transform active:scale-95 flex items-center gap-2 shadow-sm ${
+          isActive ? 'ring-4 ring-offset-1 scale-105' : 'hover:-translate-y-0.5'
+        }`;
+        btn.style.backgroundColor = isActive ? theme.solid : theme.bg;
+        btn.style.borderColor = theme.border;
+        btn.style.color = isActive ? '#FFFFFF' : theme.text;
+
+        btn.innerHTML = `<span>🙋</span><span>${escapeHtml(opt)} 손 들어주세요!</span>`;
+        btn.addEventListener('click', () => handleRaiseOption(idx));
+        container.appendChild(btn);
+      });
+    }
+
+    function renderAuditorium() {
+      const grid = document.getElementById('auditoriumGrid');
+      const minCol = getGridMinColWidth(state.totalStudents);
+      const sizeClass = getCharacterSizeClass(state.totalStudents);
+      grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(${minCol}, 1fr))`;
+
+      const frag = document.createDocumentFragment();
+
+      state.students.forEach((student) => {
+        const theme = OPTION_THEMES[student.choiceIndex % OPTION_THEMES.length];
+        let isRaised = false;
+        let isDimmed = false;
+
+        if (typeof state.activeRaiseOption === 'number') {
+          if (student.choiceIndex === state.activeRaiseOption) {
+            isRaised = true;
+          } else {
+            isDimmed = true;
+          }
+        }
+
+        const wrap = document.createElement('div');
+        wrap.className = `student-card relative flex flex-col items-center justify-center rounded-xl p-0.5 ${
+          isRaised ? 'raised' : ''
+        } ${isDimmed ? 'dimmed' : ''}`;
+
+        if (isRaised) {
+          wrap.style.backgroundColor = theme.bg;
+          wrap.style.boxShadow = `0 0 0 2px ${theme.border}`;
+        }
+
+        wrap.innerHTML = createStudentSVG(student, isRaised, isRaised ? theme.solid : null, sizeClass);
+        frag.appendChild(wrap);
+      });
+
+      grid.innerHTML = '';
+      grid.appendChild(frag);
+    }
+
+    function animateCountUp(el, prefix, targetValue) {
+      const duration = 550;
+      const startTime = performance.now();
+
+      function tick(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(eased * targetValue);
+        el.textContent = `${prefix}${current}명`;
+        if (progress < 1) {
+          requestAnimationFrame(tick);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function resetStageBadge() {
+      const badge = document.getElementById('raiseCountBadge');
+      badge.style.color = '#64748B';
+      badge.textContent = '위의 버튼을 눌러 조사를 시작해 보세요!';
+    }
+
+    function handleRaiseOption(idx) {
+      playSound('pop');
+      state.activeRaiseOption = idx;
+      renderRaiseOptionButtons();
+      renderAuditorium();
+
+      const optName = state.options[idx];
+      const count = state.counts[idx];
+      const theme = OPTION_THEMES[idx % OPTION_THEMES.length];
+
+      const badge = document.getElementById('raiseCountBadge');
+      badge.style.color = theme.solid;
+      animateCountUp(badge, `${optName}에 손 든 친구: `, count);
+    }
+
+    function handleResetHands() {
+      playSound('click');
+      state.activeRaiseOption = null;
+      renderRaiseOptionButtons();
+      renderAuditorium();
+      resetStageBadge();
+    }
+
+    /* =========================================================================
+       8. 하단 조사 결과 정리 표 (완전 빈 입력칸, 자동 채우기 없음)
+    ========================================================================= */
+    function renderEmptyResultTable() {
+      const theadRow = document.getElementById('resultTableHeader');
+      const tbodyRow = document.getElementById('resultTableBody');
+
+      let headHtml = `<th class="py-3 px-4 border-2 border-emerald-200 bg-emerald-100/90 w-36">항목</th>`;
+      let bodyHtml = `<td class="py-3.5 px-4 border-2 border-emerald-200 bg-emerald-50/50 text-base sm:text-lg font-bold text-emerald-900">학생 수(명)</td>`;
+
+      state.options.forEach((opt, idx) => {
+        const theme = OPTION_THEMES[idx % OPTION_THEMES.length];
+        headHtml += `
+          <th class="py-3 px-4 border-2 border-emerald-200">
+            <span style="color:${theme.solid}">${CIRCLE_NUMS[idx]}</span> ${escapeHtml(opt)}
+          </th>
+        `;
+        bodyHtml += `
+          <td class="p-2 border-2 border-emerald-200">
+            <input
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="999"
+              placeholder=""
+              aria-label="${escapeHtml(opt)} 학생 수 입력"
+              class="table-cell-input w-full py-2.5 px-2 text-center font-extrabold text-xl sm:text-2xl text-slate-800 rounded-xl bg-slate-50/60 hover:bg-amber-50/60 focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:outline-none transition"
+            />
+          </td>
+        `;
+      });
+
+      headHtml += `<th class="py-3 px-4 border-2 border-emerald-200 bg-amber-100/80 text-amber-900 w-32">합계</th>`;
+      bodyHtml += `
+        <td class="p-2 border-2 border-emerald-200 bg-amber-50/40">
+          <input
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="999"
+            placeholder=""
+            aria-label="합계 입력"
+            class="table-cell-input w-full py-2.5 px-2 text-center font-extrabold text-xl sm:text-2xl text-amber-900 rounded-xl bg-white/70 hover:bg-white focus:bg-white focus:ring-4 focus:ring-amber-200 focus:outline-none transition"
+          />
+        </td>
+      `;
+
+      theadRow.innerHTML = headHtml;
+      tbodyRow.innerHTML = bodyHtml;
+    }
+
+    function clearResultTable() {
+      playSound('click');
+      document.querySelectorAll('.table-cell-input').forEach(input => {
+        input.value = '';
+      });
+      showToast('표를 깨끗하게 비웠어요!');
+    }
+
+    /* =========================================================================
+       9. 화면 전환 & 유틸리티
+    ========================================================================= */
+    function startSurvey() {
+      const qInput = document.getElementById('questionInput').value.trim();
+      const cleanedOptions = state.options.map(o => o.trim()).filter(Boolean);
+
+      if (!qInput) {
+        showToast('조사 질문을 입력해 주세요!');
+        document.getElementById('questionInput').focus();
+        return;
+      }
+      if (cleanedOptions.length < 2) {
+        showToast('조사 항목을 최소 2개 이상 입력해 주세요!');
+        return;
+      }
+
+      playSound('chime');
+      state.question = qInput;
+      state.options = cleanedOptions;
+      state.hideTotalBadge = false;
+
+      generateSurveyData();
+
+      document.getElementById('setupScreen').classList.add('hidden');
+      document.getElementById('simulationScreen').classList.remove('hidden');
+
+      renderSimulationScreen();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`가상 친구 ${state.totalStudents}명이 강당에 모였어요!`);
+    }
+
+    function backToSetup() {
+      playSound('click');
+      document.getElementById('simulationScreen').classList.add('hidden');
+      document.getElementById('setupScreen').classList.remove('hidden');
+      renderSetupOptions();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /* =========================================================================
+       10. 이벤트 바인딩
+    ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('questionInput').value = state.question;
+      renderSetupOptions();
+
+      // 효과음 토글
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+        document.getElementById('soundLabel').textContent = state.soundEnabled ? '효과음 ON' : '효과음 OFF';
+        if (state.soundEnabled) playSound('click');
+      });
+
+      // 설정 화면
+      document.getElementById('addOptionBtn').addEventListener('click', addOption);
+      document.getElementById('startSurveyBtn').addEventListener('click', startSurvey);
+
+      // 메인 화면
+      document.getElementById('backToSetupBtn').addEventListener('click', backToSetup);
+      document.getElementById('resetHandsBtn').addEventListener('click', handleResetHands);
+      document.getElementById('clearTableBtn').addEventListener('click', clearResultTable);
+
+      // 전체 참여 학생 수 배지 클릭 시 숨기기/보이기 토글
+      document.getElementById('totalStudentBadge').addEventListener('click', () => {
+        playSound('click');
+        state.hideTotalBadge = !state.hideTotalBadge;
+        updateTotalBadge();
+      });
+
+      // 새 인원으로 다시 조사
+      document.getElementById('reshuffleBtn').addEventListener('click', () => {
+        playSound('chime');
+        generateSurveyData();
+        renderSimulationScreen();
+        showToast(`새로운 친구 ${state.totalStudents}명으로 다시 조사했어요!`);
+      });
+    });
+  </script>
+</body>
+</html>
